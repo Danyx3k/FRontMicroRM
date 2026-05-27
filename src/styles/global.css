@@ -1,0 +1,89 @@
+/* Cargado desde main.ts antes de montar Vue: variables y base siempre activas */
+:root {
+  /* Identidad logo: verde bosque + lima */
+  --color-brand-dark: #1b4d2e;
+  --color-brand-900: #133d24;
+  --color-brand-accent: #a4c639;
+  --color-brand-accent-bright: #c4dc5a;
+
+  /* Agua marina / teal (complemento colibrí) */
+  --color-sea-950: #042f2e;
+  --color-sea-900: #0c3834;
+  --color-sea-800: #115e57;
+  --color-sea-700: #0f7669;
+  --color-sea-600: #0d9488;
+  --color-sea-500: #14b8a6;
+  --color-sea-300: #5eead4;
+  --color-sea-100: #ccfbf1;
+
+  /* Superficies y texto */
+  --color-primary: #166534;
+  --color-primary-dark: #1b4d2e;
+  --color-primary-light: #d1fae5;
+  --color-accent: #0f7669;
+  --color-accent-hover: #0d9488;
+  --color-bg: #f0fdf9;
+  --color-bg-muted: #ecfdf5;
+  --color-surface: #ffffff;
+  --color-border: #bfe8d9;
+  --color-text: #0f241c;
+  --color-text-muted: #4a6b62;
+  --color-text-secondary: #3d5c54;
+  --color-text-primary: #0f241c;
+  --color-primary-hover: #14532d;
+  --color-error: #dc2626;
+  --color-danger: #b91c1c;
+  --color-success: #15803d;
+
+  --gradient-hero: linear-gradient(
+    135deg,
+    var(--color-brand-dark) 0%,
+    var(--color-sea-800) 42%,
+    var(--color-sea-600) 100%
+  );
+  --gradient-sidebar: linear-gradient(
+    180deg,
+    var(--color-brand-900) 0%,
+    var(--color-sea-900) 55%,
+    var(--color-sea-950) 100%
+  );
+  --gradient-header: linear-gradient(
+    135deg,
+    var(--color-brand-dark) 0%,
+    var(--color-sea-800) 55%,
+    var(--color-sea-700) 100%
+  );
+  --gradient-login: linear-gradient(155deg, #ecfdf5 0%, #d1fae5 38%, #ccfbf1 72%, #f0fdfa 100%);
+
+  --color-focus-ring: rgba(20, 184, 166, 0.22);
+  --color-focus-ring-strong: rgba(13, 148, 136, 0.28);
+
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(12, 56, 52, 0.08), 0 1px 2px rgba(12, 56, 52, 0.05);
+  --shadow-md: 0 6px 20px rgba(12, 56, 52, 0.1), 0 2px 8px rgba(12, 56, 52, 0.06);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+#app {
+  min-height: 100%;
+}

@@ -31,14 +31,21 @@ async function request<T>(path: string, options: RequestInit): Promise<T> {
   })
 
   if (!response.ok) {
+    const raw = await response.text()
     let errorBody: ApiErrorResponse
     try {
-      errorBody = (await response.json()) as ApiErrorResponse
+      errorBody = (raw ? JSON.parse(raw) : {}) as ApiErrorResponse
     } catch {
       errorBody = {
         code: String(response.status),
-        message: response.statusText
+        message: raw?.trim() || response.statusText
       }
+    }
+    if (!errorBody.codigo && !errorBody.code) {
+      errorBody.code = String(response.status)
+    }
+    if (!errorBody.mensaje && !errorBody.message) {
+      errorBody.message = response.statusText
     }
     throw errorBody
   }

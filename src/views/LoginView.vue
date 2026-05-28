@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, unref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { AUTH0_INJECTION_KEY } from '@auth0/auth0-vue'
-import type { Auth0VueClient } from '@auth0/auth0-vue'
+import { useAuth0 } from '@auth0/auth0-vue'
 import { BRAND_LOGO_SRC } from '../config/branding'
-import { isAuth0Configured, auth0CallbackUrl } from '../config/auth'
-import { setAppSession } from '../config/session'
+import { auth0AuthorizationParams, auth0CallbackUrl, isAuth0Configured } from '../config/auth'
+import { setPostLoginTarget } from '../config/postLoginRedirect'
+import { hasAppSession, hasExplicitLogin, setAppSession, setExplicitLogin } from '../config/session'
 import AppHeader from '../components/AppHeader.vue'
 import { fetchBackendHealth, type BackendHealth } from '../services/health.service'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const auth0 = inject<Auth0VueClient | null>(AUTH0_INJECTION_KEY, null)
+const auth0 = isAuth0Configured() ? useAuth0() : null
 
 /** Logo de login: institucional cuadrado; reserva de respaldo si falla la carga. */
 const logoCandidates = [BRAND_LOGO_SRC, '/logo-sanvicente.svg']
@@ -24,6 +24,14 @@ const backend = ref<BackendHealth>('checking')
 const primaryCtaLabel = computed(() =>
   isAuth0Configured() ? t('login.auth0Button') : t('login.enterWithoutAuth0')
 )
+
+const loginErrorMessage = computed(() => {
+  const err = route.query.error
+  if (err === 'colaborador') return t('login.errorColaborador')
+  if (err === 'sesion') return t('login.errorSesion')
+  if (err === 'callback') return t('login.errorCallback')
+  return null
+})
 
 function onLogoError() {
   const i = logoCandidates.indexOf(logoSrc.value)
@@ -37,6 +45,14 @@ async function probeBackend() {
 
 onMounted(() => {
   void probeBackend()
+
+  if (isAuth0Configured() && auth0 && unref(auth0.isAuthenticated) && hasExplicitLogin()) {
+    const target = resolvePostLoginPath(route.query.redirect)
+    void router.replace(target)
+  } else if (!isAuth0Configured() && hasAppSession() && hasExplicitLogin()) {
+    const target = resolvePostLoginPath(route.query.redirect)
+    void router.replace(target)
+  }
 })
 
 async function handlePrimaryAction() {
@@ -45,13 +61,24 @@ async function handlePrimaryAction() {
 
   try {
     if (isAuth0Configured() && auth0) {
+      setPostLoginTarget(target)
       await auth0.loginWithRedirect({
-        appState: { target }
+        appState: { target },
+        authorizationParams: {
+          ...auth0AuthorizationParams(),
+          prompt: 'login'
+        }
       })
+      return
+    }
+    if (isAuth0Configured() && !auth0) {
+      console.error('[MicroRM] Auth0 configurado en .env pero el cliente no está disponible. Reinicie Vite.')
       return
     }
     setAppSession()
     await router.replace(target)
+  } catch (err) {
+    console.error('[MicroRM] Error al redirigir a Auth0:', err)
   } finally {
     loading.value = false
   }
@@ -109,6 +136,8 @@ function resolvePostLoginPath(redirect: unknown): string {
           {{ t('login.backendRetry') }}
         </button>
       </div>
+
+      <p v-if="loginErrorMessage" class="login-card__error" role="alert">{{ loginErrorMessage }}</p>
 
       <p class="login-card__hint">{{ isAuth0Configured() ? t('login.auth0Hint') : t('login.devHint') }}</p>
 
@@ -272,6 +301,19 @@ function resolvePostLoginPath(redirect: unknown): string {
 
 .login-card__status-retry:hover {
   border-color: var(--color-sea-500);
+}
+
+.login-card__error {
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .login-card__hint {

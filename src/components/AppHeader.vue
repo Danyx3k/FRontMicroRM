@@ -8,7 +8,8 @@ import type { Auth0VueClient } from '@auth0/auth0-vue'
 import { BRAND_LOGO_SRC } from '../config/branding'
 import { isAuth0Configured } from '../config/auth'
 import { clearAppSession, hasAppSession } from '../config/session'
-import { getDisplayName, getTwoLetterInitials, avatarHueFromString } from '../utils/userDisplay'
+import { clearColaboradorSession, colaboradorDisplayName } from '../config/colaboradorSession'
+import { getTwoLetterInitials, avatarHueFromString } from '../utils/userDisplay'
 
 const props = withDefaults(
   defineProps<{
@@ -31,8 +32,9 @@ const showUserBlock = computed(() => {
 })
 
 const displayName = computed(() => {
-  if (authEnabled && auth0 && unref(auth0.isAuthenticated)) {
-    return getDisplayName(auth0.user.value ?? undefined, 'Usuario')
+  const colaboradorNombre = colaboradorDisplayName.value
+  if (colaboradorNombre) {
+    return colaboradorNombre
   }
   if (!authEnabled && hasAppSession()) {
     return t('header.devUserLabel')
@@ -50,6 +52,7 @@ const avatarStyle = computed(() => {
 })
 
 async function handleLogout() {
+  clearColaboradorSession()
   clearAppSession()
   if (!auth0 || !authEnabled) {
     await router.push({ name: 'login' })

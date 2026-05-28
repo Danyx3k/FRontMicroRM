@@ -1,3 +1,5 @@
+import type { MuestraResumen } from './paciente-list.interface'
+
 export interface PacienteBusqueda {
   id: string
   numeroIdentificacion: string
@@ -7,4 +9,6 @@ export interface PacienteBusqueda {
   edad: number
   sexo: string
   observacionClinica: string | null
+  /** Muestras ya registradas (un paciente puede tener varias, de distinto tipo). */
+  muestras: MuestraResumen[]
 }

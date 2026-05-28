@@ -15,10 +15,32 @@ export function getAuth0ClientId(): string | undefined {
   return readViteEnv('VITE_AUTH0_CLIENT_ID')
 }
 
+/** API Identifier de Auth0; debe coincidir con AUTH0_AUDIENCE del backend. */
+export function getAuth0Audience(): string | undefined {
+  return readViteEnv('VITE_AUTH0_AUDIENCE')
+}
+
 export function isAuth0Configured(): boolean {
   return Boolean(getAuth0Domain() && getAuth0ClientId())
 }
 
 export function auth0CallbackUrl(): string {
   return `${window.location.origin}/callback`
+}
+
+/** Parámetros comunes de authorize (login, refresh y obtención de token). */
+export function auth0AuthorizationParams(extra?: Record<string, string>): {
+  redirect_uri: string
+  audience?: string
+  prompt?: string
+} {
+  const params: { redirect_uri: string; audience?: string; prompt?: string } = {
+    redirect_uri: auth0CallbackUrl(),
+    ...extra
+  }
+  const audience = getAuth0Audience()
+  if (audience) {
+    params.audience = audience
+  }
+  return params
 }

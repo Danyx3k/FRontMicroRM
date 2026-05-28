@@ -4,8 +4,9 @@ import { createAuth0, type Auth0VueClient } from '@auth0/auth0-vue'
 import App from './App.vue'
 import router from './router'
 import { i18n } from './i18n'
-import { auth0CallbackUrl, getAuth0ClientId, getAuth0Domain, isAuth0Configured } from './config/auth'
-import { hasAppSession } from './config/session'
+import { auth0AuthorizationParams, getAuth0ClientId, getAuth0Domain, isAuth0Configured } from './config/auth'
+import { hasAppSession, hasExplicitLogin } from './config/session'
+import { setAuthTokenGetter } from './services/http.service'
 
 const app = createApp(App)
 
@@ -16,27 +17,6 @@ app.config.errorHandler = (err, _instance, info) => {
 app.use(router)
 app.use(i18n)
 
-const auth0Domain = getAuth0Domain()
-const auth0ClientId = getAuth0ClientId()
-
-if (auth0Domain && auth0ClientId) {
-  app.use(
-    createAuth0({
-      domain: auth0Domain,
-      clientId: auth0ClientId,
-      authorizationParams: {
-        redirect_uri: auth0CallbackUrl()
-      },
-      cacheLocation: 'localstorage'
-    })
-  )
-} else if (import.meta.env.DEV) {
-  // Evita confusión con https://undefined/authorize cuando falta .env o no se reinició Vite
-  console.warn(
-    '[MicroRM] Auth0 desactivado: defina VITE_AUTH0_DOMAIN y VITE_AUTH0_CLIENT_ID en .env y reinicie `npm run dev`.'
-  )
-}
-
 const AUTH0_GP = '$auth0'
 
 function getAuthClient(): Auth0VueClient | undefined {
@@ -44,15 +24,51 @@ function getAuthClient(): Auth0VueClient | undefined {
   return c as Auth0VueClient | undefined
 }
 
-async function waitAuthReady(client: Auth0VueClient | undefined): Promise<void> {
+function setupAuthTokenGetter(): void {
+  const client = getAuthClient()
   if (!client) return
-  while (unref(client.isLoading)) {
-    await new Promise((r) => setTimeout(r, 30))
-  }
+  setAuthTokenGetter(async () => {
+    try {
+      if (!unref(client.isAuthenticated)) return undefined
+      return await client.getAccessTokenSilently({
+        authorizationParams: auth0AuthorizationParams()
+      })
+    } catch {
+      return undefined
+    }
+  })
 }
 
-/** Puede usar la app: Auth0 activo o sesión local tras login. */
+const auth0Domain = getAuth0Domain()
+const auth0ClientId = getAuth0ClientId()
+
+if (auth0Domain && auth0ClientId) {
+  app.use(
+    createAuth0(
+      {
+        domain: auth0Domain,
+        clientId: auth0ClientId,
+        authorizationParams: auth0AuthorizationParams(),
+        cacheLocation: 'localstorage'
+      },
+      {
+        errorPath: '/login',
+        // El callback se procesa en CallbackView.vue (evita carreras con el router)
+        skipRedirectCallback: true
+      }
+    )
+  )
+  setupAuthTokenGetter()
+} else if (import.meta.env.DEV) {
+  console.warn(
+    '[MicroRM] Auth0 desactivado: defina VITE_AUTH0_DOMAIN y VITE_AUTH0_CLIENT_ID en .env y reinicie `npm run dev`.'
+  )
+}
+
 function canEnterApp(): boolean {
+  if (!hasExplicitLogin()) {
+    return false
+  }
   if (isAuth0Configured()) {
     const client = getAuthClient()
     return !!(client && unref(client.isAuthenticated))
@@ -60,37 +76,14 @@ function canEnterApp(): boolean {
   return hasAppSession()
 }
 
-function resolvePostLoginPath(redirect: unknown): string {
-  if (typeof redirect === 'string' && redirect.startsWith('/')) {
-    return redirect
-  }
-  return '/pacientes'
-}
-
-router.beforeEach(async (to) => {
-  if (to.meta.public === true) {
-    if (to.name === 'login') {
-      const client = getAuthClient()
-      await waitAuthReady(client)
-
-      if (isAuth0Configured() && client && unref(client.isAuthenticated)) {
-        const path = resolvePostLoginPath(to.query.redirect)
-        return { path, replace: true }
-      }
-
-      if (!isAuth0Configured() && hasAppSession()) {
-        const path = resolvePostLoginPath(to.query.redirect)
-        return { path, replace: true }
-      }
-    }
+/** Guard ligero: no bloquea el primer render (evita pantalla en blanco). */
+router.beforeEach((to) => {
+  if (to.name === 'callback') {
     return true
   }
-
-  if (isAuth0Configured()) {
-    const client = getAuthClient()
-    await waitAuthReady(client)
+  if (to.meta.public === true) {
+    return true
   }
-
   if (!canEnterApp()) {
     return {
       name: 'login',
@@ -98,22 +91,7 @@ router.beforeEach(async (to) => {
       replace: true
     }
   }
-
   return true
 })
 
-router
-  .isReady()
-  .then(() => {
-    app.mount('#app')
-  })
-  .catch((err: unknown) => {
-    console.error('[MicroRM] Error al preparar el enrutador:', err)
-    const root = document.getElementById('app')
-    if (root) {
-      root.innerHTML =
-        '<p style="padding:2rem;font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff">' +
-        'No se pudo cargar la aplicación. Abra la consola del navegador (F12) para ver el detalle del error.' +
-        '</p>'
-    }
-  })
+app.mount('#app')

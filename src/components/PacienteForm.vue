@@ -5,8 +5,9 @@ import { useRoute } from 'vue-router'
 import type { RegisterPacienteRequest } from '../interfaces/paciente.interface'
 import type { CatalogoItem } from '../interfaces/catalogo.interface'
 import type { ApiCreatedResponse } from '../interfaces/api-response.interface'
-import { getCreatedEntityId } from '../interfaces/api-response.interface'
-import { getApiErrorMessage } from '../utils/apiErrorMessage'
+import { resolveApiSuccessMessage } from '../interfaces/api-response.interface'
+import { getApiErrorDetails } from '../utils/apiErrorMessage'
+import { notify } from '../services/notification.service'
 import { pacienteService } from '../services/paciente.service'
 import { catalogoService } from '../services/catalogo.service'
 import { calcularEdad, hoyIsoLocal } from '../utils/calcularEdad'
@@ -42,7 +43,6 @@ interface FormErrors {
 const tiposDocumento = ref<CatalogoItem[]>([])
 const sexos = ref<CatalogoItem[]>([])
 const epsList = ref<CatalogoItem[]>([])
-const catalogosError = ref<string | null>(null)
 
 const initialForm = (): FormState => ({
   numeroIdentificacion: '',
@@ -60,8 +60,6 @@ const initialForm = (): FormState => ({
 const form = reactive<FormState>(initialForm())
 const errors = reactive<FormErrors>({})
 const isSubmitting = ref(false)
-const successResponse = ref<ApiCreatedResponse | null>(null)
-const errorMessage = ref<string | null>(null)
 
 function validate(): boolean {
   Object.keys(errors).forEach((k) => {
@@ -115,9 +113,6 @@ function validate(): boolean {
 }
 
 async function handleSubmit() {
-  successResponse.value = null
-  errorMessage.value = null
-
   if (!validate()) return
 
   isSubmitting.value = true
@@ -135,9 +130,11 @@ async function handleSubmit() {
     if (form.correo.trim()) payload.correo = form.correo.trim()
     if (form.observacionClinica.trim()) payload.observacionClinica = form.observacionClinica.trim()
 
-    successResponse.value = await pacienteService.register(payload)
+    const res = await pacienteService.register(payload)
+    notify.success(resolveApiSuccessMessage(res, t('forms.success')), { code: res.codigo })
   } catch (err: unknown) {
-    errorMessage.value = getApiErrorMessage(err, t('forms.error'))
+    const { message, code } = getApiErrorDetails(err, t('forms.error'))
+    notify.error(message, { code })
   } finally {
     isSubmitting.value = false
   }
@@ -148,8 +145,6 @@ function handleReset() {
   Object.keys(errors).forEach((k) => {
     delete (errors as Record<string, string>)[k]
   })
-  successResponse.value = null
-  errorMessage.value = null
 }
 
 const fechaMaxima = hoyIsoLocal()
@@ -162,7 +157,6 @@ onMounted(async () => {
   }
   avisoDesdeMuestras.value = route.query.from === 'muestras'
 
-  catalogosError.value = null
   try {
     const [tipos, sx, eps] = await Promise.all([
       catalogoService.listarTiposDocumento(),
@@ -175,7 +169,12 @@ onMounted(async () => {
     if (!form.sexo && sx.length > 0) form.sexo = sx[0].nombre
     if (!form.codigoEps && eps.length > 0) form.codigoEps = eps[0].codigo ?? ''
   } catch (err: unknown) {
-    catalogosError.value = getApiErrorMessage(err, t('pacientes.errorCatalogos'))
+    const { message, code } = getApiErrorDetails(err, t('pacientes.errorCatalogos'))
+    notify.error(message, { code })
+  }
+
+  if (avisoDesdeMuestras.value) {
+    notify.info(t('pacientes.avisoDesdeMuestras'))
   }
 })
 </script>
@@ -185,7 +184,6 @@ onMounted(async () => {
     <p v-if="avisoDesdeMuestras" class="pf-info-banner" role="status">
       {{ t('pacientes.avisoDesdeMuestras') }}
     </p>
-    <p v-if="catalogosError" class="pf-catalog-error" role="alert">{{ catalogosError }}</p>
 
     <div class="pf-field" :class="{ 'pf-field--error': errors.numeroIdentificacion }">
       <label class="pf-label" for="pf-numeroIdentificacion">
@@ -313,16 +311,6 @@ onMounted(async () => {
       </span>
     </div>
 
-    <div v-if="successResponse" class="pf-alert pf-alert--success" role="status">
-      <span class="pf-alert__icon">&#10003;</span>
-      <span>{{ t('forms.success') }} <strong>{{ getCreatedEntityId(successResponse) }}</strong></span>
-    </div>
-
-    <div v-if="errorMessage" class="pf-alert pf-alert--error" role="alert">
-      <span class="pf-alert__icon">&#9888;</span>
-      <span>{{ errorMessage }}</span>
-    </div>
-
     <div class="pf-actions">
       <button type="submit" class="pf-btn pf-btn--primary" :disabled="isSubmitting">
         <span v-if="isSubmitting">{{ t('forms.sending') }}</span>
@@ -431,27 +419,6 @@ onMounted(async () => {
   font-size: 0.8rem;
   color: var(--color-text-secondary);
   margin: 0;
-}
-
-.pf-alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.85rem 1rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-}
-
-.pf-alert--success {
-  background: #ecfdf5;
-  border: 1px solid #6ee7b7;
-  color: #065f46;
-}
-
-.pf-alert--error {
-  background: #fef2f2;
-  border: 1px solid #fca5a5;
-  color: #991b1b;
 }
 
 .pf-actions {

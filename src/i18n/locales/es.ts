@@ -19,12 +19,16 @@ export default {
   },
   listado: {
     pageTitle: 'Pacientes y muestras',
-    pageSubtitle: 'Cada muestra muestra su número de laboratorio consecutivo único.',
+    pageSubtitle:
+      'Cada paciente puede aparecer con varias filas (una por muestra y tipo). Número de laboratorio único por registro.',
     cargando: 'Cargando…',
     vacio: 'No hay pacientes con muestras registradas.',
     errorCarga: 'No se pudo cargar el listado.',
     recargar: 'Recargar',
     recargando: 'Recargando…',
+    actualizando: 'Actualizando…',
+    autoRefreshHint:
+      'El listado se actualiza solo cada 30 s (y al volver a esta pestaña). Varios usuarios pueden registrar a la vez; cada muestra recibe un número de laboratorio único en el servidor.',
     colPaciente: 'Paciente',
     colNumeroLab: 'N.º laboratorio',
     colEstado: 'Estado',
@@ -70,7 +74,8 @@ export default {
   },
   muestras: {
     pageTitle: 'Registro de Muestras',
-    pageSubtitle: 'Busque al paciente por documento y complete los datos de la muestra.',
+    pageSubtitle:
+      'Un paciente puede tener varias muestras (distinto tipo, sitio o fecha). Busque por documento y registre cada una.',
     pacienteTitle: 'Paciente',
     muestraTitle: 'Datos de la muestra',
     buscarPaciente: 'Buscar',
@@ -80,13 +85,21 @@ export default {
     pacienteNoEncontrado: 'No se encontró un paciente con ese documento.',
     edadAnios: '{edad} años',
     hintDocumentoEnter: 'Escriba el documento y pulse Enter o «Buscar».',
+    muestrasRegistradasTitle: 'Muestras ya registradas de este paciente',
+    muestrasRegistradasHint:
+      'Puede agregar otra muestra con un tipo distinto (o el mismo, si corresponde clínicamente). Cada registro genera su propio número de laboratorio.',
+    successOtraMuestra: 'Muestra registrada. Puede registrar otra para el mismo paciente.',
     fields: {
       documentoPaciente: 'Documento del paciente',
       edad: 'Edad',
       tipoMuestra: 'Tipo de muestra',
       sitioAnatomico: 'Sitio anatómico',
-      fechaHoraToma: 'Fecha y hora de toma'
+      fechaHoraToma: 'Fecha y hora de toma',
+      fechaToma: 'Fecha',
+      horaToma: 'Hora'
     },
+    usarAhora: 'Ahora',
+    hintFechaHora: 'Elija fecha y hora en los selectores; no hace falta pulsar Enter. «Ahora» usa la fecha y hora actuales.',
     placeholders: {
       documentoPaciente: 'Número de identificación',
       tipoMuestra: 'Escriba para buscar (ej. Hemocultivo, Urocultivo)',
@@ -101,7 +114,7 @@ export default {
   forms: {
     submit: 'Registrar',
     reset: 'Limpiar Formulario',
-    success: 'Registro exitoso. ID asignado:',
+    success: 'Registro exitoso.',
     error: 'Error al registrar. Por favor, intente nuevamente.',
     required: 'Campo obligatorio',
     sending: 'Enviando...'
@@ -110,7 +123,7 @@ export default {
     logoAlt: 'Logo San Vicente Fundación',
     appSubtitle: 'Sistema de Gestión de Laboratorio de Microbiología',
     auth0Hint:
-      'El acceso se realiza con Auth0 (Universal Login). En Auth0, configure la URL de callback exacta indicada abajo.',
+      'El acceso se realiza con Auth0 (Universal Login). Configure callback, audience (API Identifier) y las mismas variables en el backend (AUTH0_AUDIENCE).',
     enterWithoutAuth0: 'Entrar al sistema',
     devHint:
       'Modo desarrollo sin Auth0: pulse «Entrar al sistema» para continuar. El back debe estar en http://localhost:8080 (proxy Vite → /api y /actuator).',
@@ -123,6 +136,13 @@ export default {
     auth0MissingEnv:
       'Faltan VITE_AUTH0_DOMAIN o VITE_AUTH0_CLIENT_ID. Copie .env.example a .env y complete los valores del panel de Auth0.',
     callbackWait: 'Completando inicio de sesión…',
+    auth0CallbackError:
+      'No se pudo completar el inicio de sesión con Auth0. Verifique callback, audience (API) y que la API exista en el panel.',
+    errorColaborador:
+      'Su cuenta Auth0 no corresponde a un colaborador activo en MicroRM. Solicite el alta con su correo en el laboratorio.',
+    errorSesion:
+      'No se pudo validar la sesión (revise que el backend esté en marcha y AUTH_ENABLED alineado con Auth0).',
+    errorCallback: 'Falló el retorno desde Auth0. Intente de nuevo.',
     loading: 'Redirigiendo…',
     footer: '© San Vicente Fundación — Uso exclusivo del personal autorizado'
   },

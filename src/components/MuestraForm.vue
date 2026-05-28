@@ -3,15 +3,19 @@ import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { RegisterMuestraRequest } from '../interfaces/muestra.interface'
-import type { ApiCreatedResponse } from '../interfaces/api-response.interface'
 import type { PacienteBusqueda } from '../interfaces/paciente-busqueda.interface'
-import { getCreatedEntityId } from '../interfaces/api-response.interface'
+import { resolveApiSuccessMessage } from '../interfaces/api-response.interface'
 import { muestraService } from '../services/muestra.service'
 import { pacienteService } from '../services/paciente.service'
 import { catalogoService } from '../services/catalogo.service'
-import { getApiErrorMessage, isPacienteNoEncontradoError } from '../utils/apiErrorMessage'
+import { getApiErrorDetails, isPacienteNoEncontradoError } from '../utils/apiErrorMessage'
+import { notify } from '../services/notification.service'
 import { calcularEdad } from '../utils/calcularEdad'
-import { datetimeLocalToIso } from '../utils/datetimeLocalToIso'
+import {
+  combineDateAndTimeToIso,
+  localDateInputValue,
+  localTimeInputValue
+} from '../utils/fechaHoraToma'
 import AutocompleteField from './AutocompleteField.vue'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -23,7 +27,8 @@ interface FormState {
   idTipoMuestra: string
   sitioTexto: string
   idSitioAnatomico: string
-  fechaHoraToma: string
+  fechaToma: string
+  horaToma: string
 }
 
 interface FormErrors {
@@ -40,15 +45,14 @@ const initialForm = (): FormState => ({
   idTipoMuestra: '',
   sitioTexto: '',
   idSitioAnatomico: '',
-  fechaHoraToma: ''
+  fechaToma: '',
+  horaToma: ''
 })
 
 const form = reactive<FormState>(initialForm())
 const errors = reactive<FormErrors>({})
 const isSubmitting = ref(false)
 const isSearchingPaciente = ref(false)
-const successResponse = ref<ApiCreatedResponse | null>(null)
-const errorMessage = ref<string | null>(null)
 const pacienteEncontrado = ref<PacienteBusqueda | null>(null)
 const idPaciente = ref('')
 
@@ -87,10 +91,10 @@ function validate(): boolean {
     valid = false
   }
 
-  if (!form.fechaHoraToma.trim()) {
+  if (!form.fechaToma.trim() || !form.horaToma.trim()) {
     errors.fechaHoraToma = t('forms.required')
     valid = false
-  } else if (!datetimeLocalToIso(form.fechaHoraToma)) {
+  } else if (!combineDateAndTimeToIso(form.fechaToma, form.horaToma)) {
     errors.fechaHoraToma = t('muestras.validation.fechaHoraTomaInvalida')
     valid = false
   }
@@ -99,7 +103,6 @@ function validate(): boolean {
 }
 
 async function buscarPaciente() {
-  errorMessage.value = null
   delete errors.documentoPaciente
   delete errors.paciente
   pacienteEncontrado.value = null
@@ -114,9 +117,12 @@ async function buscarPaciente() {
   isSearchingPaciente.value = true
   try {
     const p = await pacienteService.buscarPorIdentificacion(doc)
-    pacienteEncontrado.value = p
+    pacienteEncontrado.value = { ...p, muestras: p.muestras ?? [] }
     idPaciente.value = p.id
     form.documentoPaciente = p.numeroIdentificacion
+    if (!form.fechaToma.trim() || !form.horaToma.trim()) {
+      usarFechaHoraActual()
+    }
   } catch (err: unknown) {
     if (isPacienteNoEncontradoError(err)) {
       await router.push({
@@ -125,7 +131,9 @@ async function buscarPaciente() {
       })
       return
     }
-    errors.paciente = getApiErrorMessage(err, t('muestras.pacienteNoEncontrado'))
+    const { message, code } = getApiErrorDetails(err, t('muestras.pacienteNoEncontrado'))
+    errors.paciente = message
+    notify.error(message, { code })
   } finally {
     isSearchingPaciente.value = false
   }
@@ -138,10 +146,33 @@ function onDocumentoKeydown(e: KeyboardEvent) {
   }
 }
 
-async function handleSubmit() {
-  successResponse.value = null
-  errorMessage.value = null
+function usarFechaHoraActual() {
+  const now = new Date()
+  form.fechaToma = localDateInputValue(now)
+  form.horaToma = localTimeInputValue(now)
+  delete errors.fechaHoraToma
+}
 
+function resetSoloMuestra() {
+  form.tipoMuestraTexto = ''
+  form.idTipoMuestra = ''
+  form.sitioTexto = ''
+  form.idSitioAnatomico = ''
+  usarFechaHoraActual()
+  delete errors.idTipoMuestra
+  delete errors.idSitioAnatomico
+  delete errors.fechaHoraToma
+}
+
+async function recargarPaciente() {
+  const doc = form.documentoPaciente.trim()
+  if (!doc) return
+  const p = await pacienteService.buscarPorIdentificacion(doc)
+  pacienteEncontrado.value = p
+  idPaciente.value = p.id
+}
+
+async function handleSubmit() {
   if (!validate()) return
 
   isSubmitting.value = true
@@ -150,11 +181,15 @@ async function handleSubmit() {
       idPaciente: idPaciente.value,
       idTipoMuestra: form.idTipoMuestra.trim(),
       idSitioAnatomico: form.idSitioAnatomico.trim(),
-      fechaHoraToma: new Date(form.fechaHoraToma).toISOString()
+      fechaHoraToma: combineDateAndTimeToIso(form.fechaToma, form.horaToma)!
     }
-    successResponse.value = await muestraService.register(payload)
+    const res = await muestraService.register(payload)
+    notify.success(resolveApiSuccessMessage(res, t('muestras.successOtraMuestra')), { code: res.codigo })
+    await recargarPaciente()
+    resetSoloMuestra()
   } catch (err: unknown) {
-    errorMessage.value = getApiErrorMessage(err, t('forms.error'))
+    const { message, code } = getApiErrorDetails(err, t('forms.error'))
+    notify.error(message, { code })
   } finally {
     isSubmitting.value = false
   }
@@ -167,8 +202,6 @@ function handleReset() {
   })
   pacienteEncontrado.value = null
   idPaciente.value = ''
-  successResponse.value = null
-  errorMessage.value = null
 }
 </script>
 
@@ -248,6 +281,23 @@ function handleReset() {
           </p>
         </div>
       </div>
+
+      <div
+        v-if="pacienteEncontrado?.muestras?.length"
+        class="mf-muestras-previas"
+        role="region"
+        :aria-label="t('muestras.muestrasRegistradasTitle')"
+      >
+        <p class="mf-muestras-previas__title">{{ t('muestras.muestrasRegistradasTitle') }}</p>
+        <p class="mf-hint">{{ t('muestras.muestrasRegistradasHint') }}</p>
+        <ul class="mf-muestras-previas__list">
+          <li v-for="m in pacienteEncontrado.muestras" :key="m.id" class="mf-muestras-previas__item">
+            <span class="mf-muestras-previas__num">{{ m.numeroLaboratorio }}</span>
+            <span>{{ m.tipoMuestra }}</span>
+            <span class="mf-muestras-previas__meta">{{ m.sitioAnatomico }} · {{ m.estado }}</span>
+          </li>
+        </ul>
+      </div>
     </fieldset>
 
     <fieldset class="mf-fieldset" :disabled="!pacienteEncontrado">
@@ -276,26 +326,33 @@ function handleReset() {
       />
 
       <div class="mf-field" :class="{ 'mf-field--error': errors.fechaHoraToma }">
-        <label class="mf-label" for="mf-fechaHoraToma">
+        <span class="mf-label">
           {{ t('muestras.fields.fechaHoraToma') }}
           <span class="mf-required">*</span>
-        </label>
-        <input id="mf-fechaHoraToma" v-model="form.fechaHoraToma" class="mf-input" type="datetime-local" />
+        </span>
+        <div class="mf-datetime-row">
+          <div class="mf-datetime-cell">
+            <label class="mf-sublabel" for="mf-fecha-toma">{{ t('muestras.fields.fechaToma') }}</label>
+            <input id="mf-fecha-toma" v-model="form.fechaToma" class="mf-input" type="date" />
+          </div>
+          <div class="mf-datetime-cell">
+            <label class="mf-sublabel" for="mf-hora-toma">{{ t('muestras.fields.horaToma') }}</label>
+            <input id="mf-hora-toma" v-model="form.horaToma" class="mf-input" type="time" />
+          </div>
+          <button
+            type="button"
+            class="mf-btn mf-btn--secondary mf-btn--compact mf-datetime-ahora"
+            @click="usarFechaHoraActual"
+          >
+            {{ t('muestras.usarAhora') }}
+          </button>
+        </div>
+        <p class="mf-hint">{{ t('muestras.hintFechaHora') }}</p>
         <span v-if="errors.fechaHoraToma" class="mf-error-msg" role="alert">
           {{ errors.fechaHoraToma }}
         </span>
       </div>
     </fieldset>
-
-    <div v-if="successResponse" class="mf-alert mf-alert--success" role="status">
-      <span class="mf-alert__icon">&#10003;</span>
-      <span>{{ t('forms.success') }} <strong>{{ getCreatedEntityId(successResponse) }}</strong></span>
-    </div>
-
-    <div v-if="errorMessage" class="mf-alert mf-alert--error" role="alert">
-      <span class="mf-alert__icon">&#9888;</span>
-      <span>{{ errorMessage }}</span>
-    </div>
 
     <div class="mf-actions">
       <button type="submit" class="mf-btn mf-btn--primary" :disabled="isSubmitting">
@@ -364,6 +421,31 @@ function handleReset() {
 
 .mf-doc-row .mf-input {
   flex: 1;
+}
+
+.mf-datetime-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.mf-datetime-cell {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.mf-sublabel {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.35rem;
+}
+
+.mf-datetime-ahora {
+  flex-shrink: 0;
+  align-self: flex-end;
 }
 
 .mf-input {
@@ -447,32 +529,47 @@ function handleReset() {
   border-top: 1px solid var(--color-border);
 }
 
-.mf-alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
+.mf-muestras-previas {
+  margin-top: 1rem;
   padding: 0.85rem 1rem;
   border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: rgba(20, 184, 166, 0.06);
+}
+
+.mf-muestras-previas__title {
+  margin: 0 0 0.35rem;
+  font-weight: 700;
   font-size: 0.9rem;
-  line-height: 1.5;
+  color: var(--color-text-primary);
 }
 
-.mf-alert--success {
-  background: #ecfdf5;
-  border: 1px solid #6ee7b7;
-  color: #065f46;
+.mf-muestras-previas__list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 
-.mf-alert--error {
-  background: #fef2f2;
-  border: 1px solid #fca5a5;
-  color: #991b1b;
+.mf-muestras-previas__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.88rem;
 }
 
-.mf-alert__icon {
-  font-size: 1rem;
-  flex-shrink: 0;
-  margin-top: 0.1rem;
+.mf-muestras-previas__num {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.mf-muestras-previas__meta {
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
 }
 
 .mf-actions {

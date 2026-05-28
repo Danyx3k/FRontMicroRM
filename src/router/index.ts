@@ -22,7 +22,7 @@ const router = createRouter({
       children: [
         {
           path: '',
-          redirect: { name: 'pacientes' }
+          redirect: { name: 'login' }
         },
         {
           path: 'pacientes',

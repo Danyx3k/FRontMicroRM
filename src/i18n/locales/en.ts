@@ -25,6 +25,9 @@ export default {
     errorCarga: 'Could not load the listing.',
     recargar: 'Reload',
     recargando: 'Reloading…',
+    actualizando: 'Updating…',
+    autoRefreshHint:
+      'This list refreshes every 30s (and when you return to this tab). Multiple users can register at once; each sample gets a unique lab number on the server.',
     colPaciente: 'Patient',
     colNumeroLab: 'Lab number',
     colEstado: 'Status',
@@ -70,7 +73,8 @@ export default {
   },
   muestras: {
     pageTitle: 'Sample Registration',
-    pageSubtitle: 'Look up the patient by ID document and complete the sample details.',
+    pageSubtitle:
+      'One patient can have multiple samples (different type, site, or date). Look up by document and register each one.',
     pacienteTitle: 'Patient',
     muestraTitle: 'Sample details',
     buscarPaciente: 'Search',
@@ -80,13 +84,21 @@ export default {
     pacienteNoEncontrado: 'No patient found with that document.',
     edadAnios: '{edad} years old',
     hintDocumentoEnter: 'Enter the document and press Enter or «Search».',
+    muestrasRegistradasTitle: 'Samples already registered for this patient',
+    muestrasRegistradasHint:
+      'You can add another sample with a different type (or the same if clinically appropriate). Each registration gets its own lab number.',
+    successOtraMuestra: 'Sample registered. You can register another for the same patient.',
     fields: {
       documentoPaciente: 'Patient document',
       edad: 'Age',
       tipoMuestra: 'Sample type',
       sitioAnatomico: 'Anatomical site',
-      fechaHoraToma: 'Collection date & time'
+      fechaHoraToma: 'Collection date & time',
+      fechaToma: 'Date',
+      horaToma: 'Time'
     },
+    usarAhora: 'Now',
+    hintFechaHora: 'Pick date and time from the selectors; no need to press Enter. «Now» sets the current date and time.',
     placeholders: {
       documentoPaciente: 'Identification number',
       tipoMuestra: 'Type to search (e.g. Blood culture, Urine culture)',
@@ -101,7 +113,7 @@ export default {
   forms: {
     submit: 'Register',
     reset: 'Clear Form',
-    success: 'Successfully registered. Assigned ID:',
+    success: 'Successfully registered.',
     error: 'Registration failed. Please try again.',
     required: 'Required field',
     sending: 'Sending...'
@@ -110,7 +122,7 @@ export default {
     logoAlt: 'San Vicente Fundación logo',
     appSubtitle: 'Microbiology Laboratory Management System',
     auth0Hint:
-      'Sign-in uses Auth0 (Universal Login). In the Auth0 application, set the exact callback URL shown below.',
+      'Sign-in uses Auth0 (Universal Login). Set the callback URL below, the API audience (Identifier), and the same AUTH0_AUDIENCE on the backend.',
     enterWithoutAuth0: 'Enter application',
     devHint:
       'Development mode without Auth0: click «Enter application» to continue. The API should run at http://localhost:8080 (Vite proxies /api and /actuator).',
@@ -123,6 +135,13 @@ export default {
     auth0MissingEnv:
       'VITE_AUTH0_DOMAIN or VITE_AUTH0_CLIENT_ID is missing. Copy .env.example to .env and fill in values from the Auth0 dashboard.',
     callbackWait: 'Completing sign-in…',
+    auth0CallbackError:
+      'Could not complete Auth0 sign-in. Check callback URL, API audience, and that the API exists in Auth0.',
+    errorColaborador:
+      'Your Auth0 account is not an active collaborator in MicroRM. Ask the lab to register your email.',
+    errorSesion:
+      'Could not validate session (ensure the backend is running and AUTH_ENABLED matches Auth0).',
+    errorCallback: 'Return from Auth0 failed. Please try again.',
     loading: 'Redirecting…',
     footer: '© San Vicente Fundación — Authorized personnel only'
   },

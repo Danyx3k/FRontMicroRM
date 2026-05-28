@@ -22,6 +22,12 @@ export function getCreatedEntityId(r: ApiCreatedResponse | ApiSuccessResponse | 
   return r.idPaciente ?? r.idMuestra ?? r.id
 }
 
+/** Mensaje de éxito para el usuario (sin UUID; usa el texto del API si viene). */
+export function resolveApiSuccessMessage(res: ApiCreatedResponse, fallback: string): string {
+  const msg = res.mensaje?.trim()
+  return msg || fallback
+}
+
 export interface ApiErrorResponse {
   code?: string
   message?: string

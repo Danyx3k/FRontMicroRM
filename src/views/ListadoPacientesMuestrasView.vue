@@ -1,35 +1,80 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PacienteConMuestras } from '../interfaces/paciente-list.interface'
 import { pacienteService } from '../services/paciente.service'
-import { getApiErrorMessage } from '../utils/apiErrorMessage'
+import { getApiErrorDetails } from '../utils/apiErrorMessage'
+import { notify } from '../services/notification.service'
 
 const { t } = useI18n()
 
+/** Actualización en segundo plano para varios usuarios registrando a la vez (sin WebSocket). */
+const AUTO_REFRESH_MS = 30_000
+
 const rows = ref<PacienteConMuestras[]>([])
 const loading = ref(true)
-const errorMessage = ref<string | null>(null)
+const backgroundRefreshing = ref(false)
+
+let refreshTimer: ReturnType<typeof setInterval> | null = null
 
 function patientLabel(p: PacienteConMuestras['paciente']): string {
   return `${p.apellido}, ${p.nombre} (${p.numeroIdentificacion})`
 }
 
-async function load() {
-  loading.value = true
-  errorMessage.value = null
+async function load(silent = false) {
+  if (silent) {
+    backgroundRefreshing.value = true
+  } else {
+    loading.value = true
+  }
   try {
     rows.value = await pacienteService.listConMuestras()
   } catch (err: unknown) {
-    errorMessage.value = getApiErrorMessage(err, t('listado.errorCarga'))
-    rows.value = []
+    if (!silent) {
+      const { message, code } = getApiErrorDetails(err, t('listado.errorCarga'))
+      notify.error(message, { code })
+      rows.value = []
+    }
   } finally {
-    loading.value = false
+    if (silent) {
+      backgroundRefreshing.value = false
+    } else {
+      loading.value = false
+    }
+  }
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void load(true)
+  }
+}
+
+function startAutoRefresh() {
+  stopAutoRefresh()
+  refreshTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void load(true)
+    }
+  }, AUTO_REFRESH_MS)
+}
+
+function stopAutoRefresh() {
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
   }
 }
 
 onMounted(() => {
   void load()
+  startAutoRefresh()
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
+onUnmounted(() => {
+  stopAutoRefresh()
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 
@@ -48,13 +93,16 @@ onMounted(() => {
     <div class="page__content">
       <div class="page__card">
         <div class="toolbar">
-          <button type="button" class="btn-refresh" :disabled="loading" @click="load">
+          <p class="toolbar__hint">{{ t('listado.autoRefreshHint') }}</p>
+          <button type="button" class="btn-refresh" :disabled="loading" @click="load()">
             {{ loading ? t('listado.recargando') : t('listado.recargar') }}
           </button>
+          <span v-if="backgroundRefreshing" class="toolbar__sync" aria-live="polite">
+            {{ t('listado.actualizando') }}
+          </span>
         </div>
 
         <p v-if="loading" class="state-msg">{{ t('listado.cargando') }}</p>
-        <p v-else-if="errorMessage" class="state-msg state-msg--error" role="alert">{{ errorMessage }}</p>
         <p v-else-if="rows.length === 0" class="state-msg">{{ t('listado.vacio') }}</p>
 
         <div v-else class="table-wrap">
@@ -74,7 +122,6 @@ onMounted(() => {
                 <tr v-for="(m, idx) in row.muestras" :key="m.id">
                   <td v-if="idx === 0" :rowspan="row.muestras.length" class="cell-paciente">
                     <strong>{{ patientLabel(row.paciente) }}</strong>
-                    <div class="muted mono">{{ row.paciente.id }}</div>
                   </td>
                   <td class="mono num-lab">{{ m.numeroLaboratorio }}</td>
                   <td>{{ m.tipoMuestra }}</td>
@@ -153,8 +200,23 @@ onMounted(() => {
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 0.5rem 1rem;
   margin-bottom: 1rem;
+}
+
+.toolbar__hint {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.toolbar__sync {
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
 }
 
 .btn-refresh {

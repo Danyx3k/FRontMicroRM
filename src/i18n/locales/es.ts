@@ -64,12 +64,16 @@ export default {
     validation: {
       identificacionRequired: 'La identificación es obligatoria.',
       nombreRequired: 'El nombre es obligatorio.',
+      nombreMax: 'El nombre no puede superar 20 caracteres.',
       apellidoRequired: 'El apellido es obligatorio.',
+      apellidoMax: 'El apellido no puede superar 20 caracteres.',
       fechaNacimientoRequired: 'La fecha de nacimiento es obligatoria.',
       fechaNacimientoInvalida: 'Indique una fecha válida (no futura; edad máxima 150 años).',
       sexoRequired: 'El sexo es obligatorio.',
       epsRequired: 'La EPS es obligatoria.',
-      observacionesMax: 'La observación no puede superar 8000 caracteres.'
+      correoFormato:
+        'El correo debe ser usuario@dominio.com o usuario@dominio.co (solo letras, números y signos habituales).',
+      observacionesMax: 'La observación clínica no puede superar 100 caracteres.'
     }
   },
   muestras: {
@@ -89,6 +93,7 @@ export default {
     muestrasRegistradasHint:
       'Puede agregar otra muestra con un tipo distinto (o el mismo, si corresponde clínicamente). Cada registro genera su propio número de laboratorio.',
     successOtraMuestra: 'Muestra registrada. Puede registrar otra para el mismo paciente.',
+    correoAvisoTitulo: 'Aviso por correo',
     fields: {
       documentoPaciente: 'Documento del paciente',
       edad: 'Edad',
@@ -128,7 +133,7 @@ export default {
     devHint:
       'Modo desarrollo sin Auth0: pulse «Entrar al sistema» para continuar. El back debe estar en http://localhost:8080 (proxy Vite → /api y /actuator).',
     backendChecking: 'Comprobando conexión con el servidor…',
-    backendOk: 'Servidor MicroRM alcanzable (puerto 8080 vía proxy).',
+    backendOk: 'API MicroRM en marcha (health en 8081; /api vía WAF en 8080).',
     backendDown: 'No se detecta el back en localhost:8080. Arranque MicroRM y pulse Reintentar.',
     backendRetry: 'Reintentar',
     callbackNote: 'Callback de desarrollo: {url} (debe coincidir en Auth0 → Allowed Callback URLs).',
@@ -149,6 +154,11 @@ export default {
   errors: {
     'MRM-1099': 'Paciente registrado correctamente.',
     'MRM-2099': 'Muestra registrada correctamente.',
+    'MRM-1005': 'El correo debe terminar en .com o .co y tener un formato válido.',
+    'MRM-1007': 'El paciente ya existe (documento registrado).',
+    'MRM-1009': 'El nombre no puede superar 20 caracteres.',
+    'MRM-1010': 'El apellido no puede superar 20 caracteres.',
+    'MRM-1018': 'La observación clínica no puede superar 100 caracteres.',
     'MRM-4001': 'Datos de paciente inválidos. Verifique los campos.',
     'MRM-4002': 'Datos de muestra inválidos. Verifique los campos.',
     'MRM-4003': 'El paciente ya existe en el sistema.',

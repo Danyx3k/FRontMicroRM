@@ -1,9 +1,18 @@
+/** Respuesta del POST /muestras: vista previa del aviso por correo (misma lógica que el envío tras commit). */
+export interface CorreoNotificacionMuestraDto {
+  estado: 'PROGRAMADO' | 'OM_SIN_GATEWAY' | 'OM_SIN_DESTINATARIO'
+  destinatarios: string[]
+  mensajeUsuario: string
+}
+
 /** Respuesta exitosa POST (records Java: codigo, mensaje, idPaciente | idMuestra) */
 export interface ApiCreatedResponse {
   codigo: string
   mensaje: string
   idPaciente?: string
   idMuestra?: string
+  /** Solo en registro de muestra (MicroRM API). */
+  correoNotificacion?: CorreoNotificacionMuestraDto
 }
 
 /** @deprecated Prefer ApiCreatedResponse; se mantiene por compatibilidad con nombres en inglés */

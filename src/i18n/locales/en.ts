@@ -63,12 +63,16 @@ export default {
     validation: {
       identificacionRequired: 'Identification is required.',
       nombreRequired: 'First name is required.',
+      nombreMax: 'First name cannot exceed 20 characters.',
       apellidoRequired: 'Last name is required.',
+      apellidoMax: 'Last name cannot exceed 20 characters.',
       fechaNacimientoRequired: 'Date of birth is required.',
       fechaNacimientoInvalida: 'Enter a valid date (not in the future; max age 150).',
       sexoRequired: 'Sex is required.',
       epsRequired: 'EPS is required.',
-      observacionesMax: 'Note cannot exceed 8000 characters.'
+      correoFormato:
+        'Email must be user@domain.com or user@domain.co (letters, numbers, and usual punctuation only).',
+      observacionesMax: 'Clinical note cannot exceed 100 characters.'
     }
   },
   muestras: {
@@ -88,6 +92,7 @@ export default {
     muestrasRegistradasHint:
       'You can add another sample with a different type (or the same if clinically appropriate). Each registration gets its own lab number.',
     successOtraMuestra: 'Sample registered. You can register another for the same patient.',
+    correoAvisoTitulo: 'Email notification',
     fields: {
       documentoPaciente: 'Patient document',
       edad: 'Age',
@@ -127,7 +132,7 @@ export default {
     devHint:
       'Development mode without Auth0: click «Enter application» to continue. The API should run at http://localhost:8080 (Vite proxies /api and /actuator).',
     backendChecking: 'Checking server connection…',
-    backendOk: 'MicroRM server is reachable (port 8080 via proxy).',
+    backendOk: 'MicroRM API is up (health on 8081; /api via WAF on 8080).',
     backendDown: 'Backend not detected at localhost:8080. Start MicroRM and tap Retry.',
     backendRetry: 'Retry',
     callbackNote: 'Dev callback URL: {url} (must match Auth0 → Allowed Callback URLs).',
@@ -148,6 +153,11 @@ export default {
   errors: {
     'MRM-1099': 'Patient registered successfully.',
     'MRM-2099': 'Sample registered successfully.',
+    'MRM-1005': 'Email must end in .com or .co with a valid format.',
+    'MRM-1007': 'Patient already exists (document already registered).',
+    'MRM-1009': 'First name cannot exceed 20 characters.',
+    'MRM-1010': 'Last name cannot exceed 20 characters.',
+    'MRM-1018': 'Clinical note cannot exceed 100 characters.',
     'MRM-4001': 'Invalid patient data. Please check the fields.',
     'MRM-4002': 'Invalid sample data. Please check the fields.',
     'MRM-4003': 'Patient already exists in the system.',

@@ -185,6 +185,14 @@ async function handleSubmit() {
     }
     const res = await muestraService.register(payload)
     notify.success(resolveApiSuccessMessage(res, t('muestras.successOtraMuestra')), { code: res.codigo })
+    const correo = res.correoNotificacion
+    if (correo?.mensajeUsuario) {
+      if (correo.estado === 'PROGRAMADO') {
+        notify.info(correo.mensajeUsuario, { title: t('muestras.correoAvisoTitulo') })
+      } else {
+        notify.warning(correo.mensajeUsuario, { title: t('muestras.correoAvisoTitulo') })
+      }
+    }
     await recargarPaciente()
     resetSoloMuestra()
   } catch (err: unknown) {

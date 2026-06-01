@@ -32,10 +32,17 @@ export function auth0CallbackUrl(): string {
 export function auth0AuthorizationParams(extra?: Record<string, string>): {
   redirect_uri: string
   audience?: string
+  scope?: string
   prompt?: string
 } {
-  const params: { redirect_uri: string; audience?: string; prompt?: string } = {
+  const params: {
+    redirect_uri: string
+    audience?: string
+    scope?: string
+    prompt?: string
+  } = {
     redirect_uri: auth0CallbackUrl(),
+    scope: 'openid profile email',
     ...extra
   }
   const audience = getAuth0Audience()

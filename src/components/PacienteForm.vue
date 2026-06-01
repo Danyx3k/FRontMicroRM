@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import type { RegisterPacienteRequest } from '../interfaces/paciente.interface'
@@ -7,6 +7,7 @@ import type { CatalogoItem } from '../interfaces/catalogo.interface'
 import type { ApiCreatedResponse } from '../interfaces/api-response.interface'
 import { resolveApiSuccessMessage } from '../interfaces/api-response.interface'
 import { getApiErrorDetails } from '../utils/apiErrorMessage'
+import { applyPacienteRegisterApiErrorToForm } from '../utils/pacienteRegisterApiErrors'
 import { notify } from '../services/notification.service'
 import { pacienteService } from '../services/paciente.service'
 import { catalogoService } from '../services/catalogo.service'
@@ -37,7 +38,18 @@ interface FormErrors {
   fechaNacimiento?: string
   sexo?: string
   codigoEps?: string
+  correo?: string
   observacionClinica?: string
+}
+
+const MAX_NOMBRE_APELLIDO = 20
+const MAX_OBSERVACION = 100
+
+/** Correo opcional: usuario@dominio.com o .co (alfanumérico y signos habituales en local y dominio). */
+function isCorreoPacienteValido(correo: string): boolean {
+  const t = correo.trim()
+  if (!t) return true
+  return /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.(?:com|co)$/i.test(t)
 }
 
 const tiposDocumento = ref<CatalogoItem[]>([])
@@ -61,6 +73,11 @@ const form = reactive<FormState>(initialForm())
 const errors = reactive<FormErrors>({})
 const isSubmitting = ref(false)
 
+async function scrollToFirstFieldError() {
+  await nextTick()
+  document.querySelector('.pf-form .pf-field--error')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+}
+
 function validate(): boolean {
   Object.keys(errors).forEach((k) => {
     delete (errors as Record<string, string>)[k]
@@ -76,10 +93,16 @@ function validate(): boolean {
   if (!form.nombre.trim()) {
     errors.nombre = t('pacientes.validation.nombreRequired')
     valid = false
+  } else if (form.nombre.trim().length > MAX_NOMBRE_APELLIDO) {
+    errors.nombre = t('pacientes.validation.nombreMax')
+    valid = false
   }
 
   if (!form.apellido.trim()) {
     errors.apellido = t('pacientes.validation.apellidoRequired')
+    valid = false
+  } else if (form.apellido.trim().length > MAX_NOMBRE_APELLIDO) {
+    errors.apellido = t('pacientes.validation.apellidoMax')
     valid = false
   }
 
@@ -104,7 +127,12 @@ function validate(): boolean {
     valid = false
   }
 
-  if (form.observacionClinica.length > 8000) {
+  if (form.correo.trim() && !isCorreoPacienteValido(form.correo)) {
+    errors.correo = t('pacientes.validation.correoFormato')
+    valid = false
+  }
+
+  if (form.observacionClinica.length > MAX_OBSERVACION) {
     errors.observacionClinica = t('pacientes.validation.observacionesMax')
     valid = false
   }
@@ -113,7 +141,10 @@ function validate(): boolean {
 }
 
 async function handleSubmit() {
-  if (!validate()) return
+  if (!validate()) {
+    void scrollToFirstFieldError()
+    return
+  }
 
   isSubmitting.value = true
   try {
@@ -133,6 +164,8 @@ async function handleSubmit() {
     const res = await pacienteService.register(payload)
     notify.success(resolveApiSuccessMessage(res, t('forms.success')), { code: res.codigo })
   } catch (err: unknown) {
+    applyPacienteRegisterApiErrorToForm(errors, err, t('forms.error'))
+    void scrollToFirstFieldError()
     const { message, code } = getApiErrorDetails(err, t('forms.error'))
     notify.error(message, { code })
   } finally {
@@ -240,7 +273,7 @@ onMounted(async () => {
           {{ t('pacientes.fields.nombre') }}
           <span class="pf-required">*</span>
         </label>
-        <input id="pf-nombre" v-model="form.nombre" class="pf-input" type="text" maxlength="100" />
+        <input id="pf-nombre" v-model="form.nombre" class="pf-input" type="text" maxlength="20" />
         <span v-if="errors.nombre" class="pf-error-msg" role="alert">{{ errors.nombre }}</span>
       </div>
 
@@ -249,7 +282,7 @@ onMounted(async () => {
           {{ t('pacientes.fields.apellido') }}
           <span class="pf-required">*</span>
         </label>
-        <input id="pf-apellido" v-model="form.apellido" class="pf-input" type="text" maxlength="100" />
+        <input id="pf-apellido" v-model="form.apellido" class="pf-input" type="text" maxlength="20" />
         <span v-if="errors.apellido" class="pf-error-msg" role="alert">{{ errors.apellido }}</span>
       </div>
     </div>
@@ -288,9 +321,10 @@ onMounted(async () => {
         <input id="pf-celular" v-model="form.celular" class="pf-input" type="tel" maxlength="15" />
       </div>
 
-      <div class="pf-field">
+      <div class="pf-field" :class="{ 'pf-field--error': errors.correo }">
         <label class="pf-label" for="pf-correo">{{ t('pacientes.fields.correo') }}</label>
-        <input id="pf-correo" v-model="form.correo" class="pf-input" type="email" maxlength="100" />
+        <input id="pf-correo" v-model="form.correo" class="pf-input" type="text" maxlength="100" autocomplete="email" />
+        <span v-if="errors.correo" class="pf-error-msg" role="alert">{{ errors.correo }}</span>
       </div>
     </div>
 
@@ -302,7 +336,7 @@ onMounted(async () => {
         id="pf-observacion"
         v-model="form.observacionClinica"
         class="pf-input pf-textarea"
-        maxlength="8000"
+        maxlength="100"
         rows="4"
         :placeholder="t('pacientes.placeholders.observacionClinica')"
       />

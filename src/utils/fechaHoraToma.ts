@@ -22,3 +22,26 @@ export function combineDateAndTimeToIso(date: string, time: string): string | nu
   if (Number.isNaN(parsed.getTime())) return null
   return parsed.toISOString()
 }
+
+const ZONA_LABORATORIO = 'America/Bogota'
+
+/**
+ * Texto para tablas (p. ej. listado pacientes/muestras): siempre reloj de Colombia.
+ * Acepta ISO con `Z`, con offset (`-05:00`) o el mismo instante en cualquier forma que entienda `Date`.
+ */
+export function formatFechaHoraTomaColombia(iso: string | null | undefined): string {
+  if (iso == null || String(iso).trim() === '') return '—'
+  const raw = String(iso).trim()
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return raw
+  return new Intl.DateTimeFormat('es-CO', {
+    timeZone: ZONA_LABORATORIO,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(d)
+}

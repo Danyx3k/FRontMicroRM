@@ -15,7 +15,10 @@ export function getAuth0ClientId(): string | undefined {
   return readViteEnv('VITE_AUTH0_CLIENT_ID')
 }
 
-/** API Identifier de Auth0; debe coincidir con AUTH0_AUDIENCE del backend. */
+/**
+ * API Identifier de Auth0; debe coincidir con AUTH0_AUDIENCE del backend.
+ * Si el API exige JWT de recurso y esto falta, el login en Auth0 puede funcionar pero /sesion fallará (401).
+ */
 export function getAuth0Audience(): string | undefined {
   return readViteEnv('VITE_AUTH0_AUDIENCE')
 }

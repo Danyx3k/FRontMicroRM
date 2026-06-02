@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { PacienteConMuestras } from '../interfaces/paciente-list.interface'
 import { pacienteService } from '../services/paciente.service'
 import { getApiErrorDetails } from '../utils/apiErrorMessage'
+import { formatFechaHoraTomaColombia } from '../utils/fechaHoraToma'
 import { notify } from '../services/notification.service'
 
 const { t } = useI18n()
@@ -127,7 +128,7 @@ onUnmounted(() => {
                   <td>{{ m.tipoMuestra }}</td>
                   <td>{{ m.estado }}</td>
                   <td>{{ m.sitioAnatomico }}</td>
-                  <td class="muted">{{ m.fechaHoraToma }}</td>
+                  <td class="muted">{{ formatFechaHoraTomaColombia(m.fechaHoraToma) }}</td>
                 </tr>
               </template>
             </tbody>

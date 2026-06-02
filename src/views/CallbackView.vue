@@ -60,7 +60,10 @@ async function finishLogin(): Promise<void> {
 }
 
 onMounted(() => {
-  if (unref(auth0.error)) {
+  const search = window.location.search
+  const isOAuthReturn = search.includes('code=') && search.includes('state=')
+  // Si vuelve de Auth0 con code/state, siempre intentar handleRedirectCallback (corrige error residual en el plugin).
+  if (!isOAuthReturn && unref(auth0.error)) {
     console.error('[MicroRM] Auth0:', unref(auth0.error))
     notify.error(t('login.auth0CallbackError'))
     void router.replace({ name: 'login', query: { error: 'callback' } })

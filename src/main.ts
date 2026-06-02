@@ -4,7 +4,13 @@ import { createAuth0, type Auth0VueClient } from '@auth0/auth0-vue'
 import App from './App.vue'
 import router from './router'
 import { i18n } from './i18n'
-import { auth0AuthorizationParams, getAuth0ClientId, getAuth0Domain, isAuth0Configured } from './config/auth'
+import {
+  auth0AuthorizationParams,
+  getAuth0Audience,
+  getAuth0ClientId,
+  getAuth0Domain,
+  isAuth0Configured
+} from './config/auth'
 import { hasAppSession, hasExplicitLogin } from './config/session'
 import { setAuthTokenGetter } from './services/http.service'
 
@@ -14,7 +20,6 @@ app.config.errorHandler = (err, _instance, info) => {
   console.error('[MicroRM][Vue]', info, err)
 }
 
-app.use(router)
 app.use(i18n)
 
 const AUTH0_GP = '$auth0'
@@ -30,9 +35,11 @@ function setupAuthTokenGetter(): void {
   setAuthTokenGetter(async () => {
     try {
       if (!unref(client.isAuthenticated)) return undefined
-      return await client.getAccessTokenSilently({
-        authorizationParams: auth0AuthorizationParams()
-      })
+      // Solo audience en silencioso: incluir redirect_uri aquí puede romper el refresh en algunos tenants.
+      const audience = getAuth0Audience()
+      return await client.getAccessTokenSilently(
+        audience ? { authorizationParams: { audience } } : undefined
+      )
     } catch {
       return undefined
     }
@@ -64,6 +71,9 @@ if (auth0Domain && auth0ClientId) {
     '[MicroRM] Auth0 desactivado: defina VITE_AUTH0_DOMAIN y VITE_AUTH0_CLIENT_ID en .env y reinicie `npm run dev`.'
   )
 }
+
+// i18n y Auth0 ya están registrados; el router al final (rutas /login y /callback públicas).
+app.use(router)
 
 function canEnterApp(): boolean {
   if (!hasExplicitLogin()) {

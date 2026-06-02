@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, unref } from 'vue'
+import { AUTH0_INJECTION_KEY } from '@auth0/auth0-vue'
+import type { Auth0VueClient } from '@auth0/auth0-vue'
+import { computed, inject, onMounted, ref, unref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useAuth0 } from '@auth0/auth0-vue'
 import { BRAND_LOGO_SRC } from '../config/branding'
 import { auth0AuthorizationParams, auth0CallbackUrl, isAuth0Configured } from '../config/auth'
 import { setPostLoginTarget } from '../config/postLoginRedirect'
@@ -13,7 +14,8 @@ import { fetchBackendHealth, type BackendHealth } from '../services/health.servi
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const auth0 = isAuth0Configured() ? useAuth0() : null
+/** Inyectado por createAuth0; null si Auth0 no está registrado (sin .env). */
+const auth0 = inject<Auth0VueClient | null>(AUTH0_INJECTION_KEY, null)
 
 /** Logo de login: institucional cuadrado; reserva de respaldo si falla la carga. */
 const logoCandidates = [BRAND_LOGO_SRC, '/logo-sanvicente.svg']
